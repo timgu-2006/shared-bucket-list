@@ -17,8 +17,8 @@ window.BUCKET_CONFIG = {
   LIST_TITLE: "Our Bucket List",   // big heading at the top
   SUBTITLE: "",                    // optional line under the heading; empty = "Name 1 & Name 2"
 
-  NAME_1: "Name 1",                // ← your name
-  NAME_2: "Name 2",                // ← her name
+  NAME_1: "小🦌（顶人版）",
+  NAME_2: "顾🐶（犯贱版）",
 
   PASSPHRASE: "",                  // optional shared password; leave "" for no password gate
 
