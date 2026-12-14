@@ -1,8 +1,9 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+/* ============================================================
+   Our Bucket List — GitHub-backed storage (no server needed)
+   Data lives in data.json inside this repo; every save is a
+   real commit through the GitHub Contents API.
+   ============================================================ */
 
-/* ------------------------------------------------------------------ */
-/*  Config                                                             */
-/* ------------------------------------------------------------------ */
 const C = window.BUCKET_CONFIG || {};
 
 const CATS = (Array.isArray(C.CATEGORIES) && C.CATEGORIES.length)
@@ -13,10 +14,16 @@ const NAME_1 = C.NAME_1 || 'Name 1';
 const NAME_2 = C.NAME_2 || 'Name 2';
 
 const isConfigured =
-  typeof C.SUPABASE_URL === 'string' && !/YOUR-PROJECT/i.test(C.SUPABASE_URL) &&
-  typeof C.SUPABASE_ANON_KEY === 'string' && !/YOUR-ANON/i.test(C.SUPABASE_ANON_KEY);
+  typeof C.REPO_OWNER === 'string' && !!C.REPO_OWNER &&
+  typeof C.REPO_NAME === 'string' && !!C.REPO_NAME;
 
-let supabase = null;
+const TOKEN_KEY = 'bl_token';
+function getToken() { return C.GITHUB_TOKEN || localStorage.getItem(TOKEN_KEY) || ''; }
+function clearToken() { localStorage.removeItem(TOKEN_KEY); }
+
+const API = `https://api.github.com/repos/${C.REPO_OWNER}/${C.REPO_NAME}/contents/${C.DATA_PATH || 'data.json'}`;
+const BRANCH = C.BRANCH || 'main';
+
 let items = [];
 let editingId = null;
 
@@ -36,6 +43,25 @@ function esc(s) {
 function fmtDate(iso) {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function genId() {
+  if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function b64decode(str) {
+  const bin = atob(String(str).replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
 }
 
 const PALETTE = ['#f6b8c1', '#f9d8a6', '#c3e6cb', '#bcd4f5', '#d7c7f0', '#f7d0e0', '#c9f0e8', '#f0d9a8'];
@@ -65,28 +91,30 @@ function toast(msg, html = false) {
 function init() {
   if (!isConfigured) { renderSetup(); return; }
   if (C.PASSPHRASE && localStorage.getItem('bl_pass') !== C.PASSPHRASE) { renderGate(); return; }
+  if (!getToken()) { renderToken(); return; }
   boot();
 }
 
 function boot() {
-  supabase = createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
   $('gate').classList.add('hidden');
   $('setup').classList.add('hidden');
+  $('token').classList.add('hidden');
   $('app').classList.remove('hidden');
   setupShell();
   bindEvents();
-  subscribeRealtime();
   loadItems();
 }
 
 function renderSetup() {
   $('setup').classList.remove('hidden');
   $('gate').classList.add('hidden');
+  $('token').classList.add('hidden');
   $('app').classList.add('hidden');
 }
 
 function renderGate() {
   $('setup').classList.add('hidden');
+  $('token').classList.add('hidden');
   $('app').classList.add('hidden');
   $('gate').classList.remove('hidden');
   $('gateSubmit').onclick = () => {
@@ -99,6 +127,24 @@ function renderGate() {
     }
   };
   $('gateInput').onkeydown = (e) => { if (e.key === 'Enter') $('gateSubmit').click(); };
+}
+
+function renderToken() {
+  $('setup').classList.add('hidden');
+  $('gate').classList.add('hidden');
+  $('app').classList.add('hidden');
+  $('token').classList.remove('hidden');
+  $('tokenSubmit').onclick = () => {
+    const v = $('tokenInput').value.trim();
+    if (/^github_pat_/.test(v)) {
+      localStorage.setItem(TOKEN_KEY, v);
+      $('tokenInput').value = '';
+      boot();
+    } else {
+      toast("That doesn't look like a GitHub access key (it should start with github_pat_).");
+    }
+  };
+  $('tokenInput').onkeydown = (e) => { if (e.key === 'Enter') $('tokenSubmit').click(); };
 }
 
 /* ------------------------------------------------------------------ */
@@ -140,41 +186,101 @@ function bindEvents() {
   window.addEventListener('focus', loadItems);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loadItems(); });
 
-  // Gentle polling fallback in case realtime isn't enabled.
-  setInterval(loadItems, 30000);
+  // Poll for the other person's edits (GitHub storage has no push/websocket).
+  setInterval(loadItems, 10000);
 }
 
-function subscribeRealtime() {
+/* ------------------------------------------------------------------ */
+/*  Data (GitHub Contents API)                                         */
+/* ------------------------------------------------------------------ */
+async function getFile() {
+  const res = await fetch(`${API}?ref=${encodeURIComponent(BRANCH)}`, {
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    },
+    cache: 'no-store'
+  });
+  if (res.status === 401) { clearToken(); renderToken(); throw new Error('Access key rejected.'); }
+  if (res.status === 404) return { sha: null, data: { items: [] } };
+  if (!res.ok) {
+    const e = new Error('GitHub read failed (' + res.status + ')');
+    e.status = res.status;
+    throw e;
+  }
+  const j = await res.json();
+  return { sha: j.sha, data: JSON.parse(b64decode(j.content)) };
+}
+
+async function putFile(data, sha) {
+  const body = {
+    message: 'Update bucket list',
+    content: b64encode(JSON.stringify(data, null, 2)),
+    branch: BRANCH
+  };
+  if (sha) body.sha = sha;
+
+  const res = await fetch(API, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+  if (res.status === 401) { clearToken(); renderToken(); const e = new Error('Access key rejected.'); e.status = 401; throw e; }
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    const e = new Error(j.message || 'GitHub write failed (' + res.status + ')');
+    e.status = res.status;
+    throw e;
+  }
+  return res.json();
+}
+
+// Apply a mutation to data.json; retry a few times on concurrent-edit conflicts.
+async function mutate(mutator) {
+  let lastErr;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { sha, data } = await getFile();
+    mutator(data);
+    try {
+      await putFile(data, sha);
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (err.status === 409) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('Could not save');
+}
+
+async function save(mutator) {
   try {
-    supabase
-      .channel('bucket-list-rt')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bucket_items' }, () => loadItems())
-      .subscribe();
+    await mutate(mutator);
+    await loadItems();
+    return true;
   } catch (err) {
-    console.warn('Realtime unavailable, using refresh fallback.', err);
+    toast('Save failed: ' + err.message);
+    return false;
   }
 }
 
-/* ------------------------------------------------------------------ */
-/*  Data                                                               */
-/* ------------------------------------------------------------------ */
 async function loadItems() {
-  if (!supabase) return;
-  const { data, error } = await supabase
-    .from('bucket_items')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) { toast('Could not load: ' + error.message); return; }
-  items = data || [];
-  render();
-}
-
-async function persist(payload) {
-  const res = editingId
-    ? await supabase.from('bucket_items').update(payload).eq('id', editingId)
-    : await supabase.from('bucket_items').insert(payload);
-  if (res.error) { toast('Save failed: ' + res.error.message); return false; }
-  return true;
+  try {
+    const { data } = await getFile();
+    items = data.items || [];
+    render();
+  } catch (err) {
+    toast('Could not load: ' + err.message);
+  }
 }
 
 async function toggleDone(it) {
@@ -182,17 +288,16 @@ async function toggleDone(it) {
   const patch = done
     ? { status: 'done', completed_at: new Date().toISOString() }
     : { status: 'open', completed_at: null };
-  const { error } = await supabase.from('bucket_items').update(patch).eq('id', it.id);
-  if (error) { toast('Could not update: ' + error.message); return; }
-  if (done) confetti();
-  await loadItems();
+  const ok = await save((d) => {
+    const t = d.items.find((x) => x.id === it.id);
+    if (t) Object.assign(t, patch);
+  });
+  if (ok && done) confetti();
 }
 
 async function removeItem(id) {
   if (!window.confirm('Delete this item?')) return;
-  const { error } = await supabase.from('bucket_items').delete().eq('id', id);
-  if (error) toast('Could not delete: ' + error.message);
-  await loadItems();
+  await save((d) => { d.items = d.items.filter((x) => x.id !== id); });
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,16 +330,32 @@ async function submitForm(e) {
   e.preventDefault();
   const title = $('fTitle').value.trim();
   if (!title) return;
-  const payload = {
+  const patch = {
     title,
     category: $('fCategory').value,
     added_by: $('fWho').value,
     note: $('fNote').value.trim() || null,
   };
-  if (!editingId) payload.status = 'open';
   localStorage.setItem('bl_who', $('fWho').value);
-  const ok = await persist(payload);
-  if (ok) { closeModal(); await loadItems(); }
+
+  let ok;
+  if (editingId) {
+    ok = await save((d) => {
+      const it = d.items.find((x) => x.id === editingId);
+      if (it) Object.assign(it, patch);
+    });
+  } else {
+    ok = await save((d) => {
+      d.items.unshift({
+        id: genId(),
+        status: 'open',
+        created_at: new Date().toISOString(),
+        completed_at: null,
+        ...patch
+      });
+    });
+  }
+  if (ok) closeModal();
 }
 
 function onListClick(e) {

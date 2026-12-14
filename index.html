@@ -35,8 +35,19 @@
     <div class="screen-card">
       <div class="screen-emoji">🛠️</div>
       <h2>Almost ready</h2>
-      <p class="setup-text">Fill in the two Supabase keys in <code>config.js</code>, then reload this page.</p>
-      <p class="setup-text">Full step-by-step instructions are in <code>README.md</code>.</p>
+      <p class="setup-text">Fill in the repository details in <code>config.js</code>, then reload this page.</p>
+      <p class="setup-text">Full instructions are in <code>README.md</code>.</p>
+    </div>
+  </div>
+
+  <!-- One-time access-key setup (stored only on this device) -->
+  <div id="token" class="screen hidden">
+    <div class="screen-card">
+      <div class="screen-emoji">🔑</div>
+      <h2>One-time setup</h2>
+      <p class="setup-text">Paste your access key to connect this device. It stays on this phone and is never uploaded to the repo.</p>
+      <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off" />
+      <button id="tokenSubmit" class="btn primary">Save key</button>
     </div>
   </div>
 
