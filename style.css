@@ -231,6 +231,8 @@ form textarea { resize: vertical; }
 .screen-card .btn { margin-top: 12px; }
 .setup-text { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
 code { background: #f3ecf7; padding: 1px 6px; border-radius: 6px; font-size: 0.9em; }
+.identity-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.identity-btns .btn { width: 100%; padding: 14px; font-size: 1.05rem; margin-top: 0; }
 
 /* ---------- Responsive ---------- */
 @media (min-width: 640px) {

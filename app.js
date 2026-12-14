@@ -21,6 +21,8 @@ const TOKEN_KEY = 'bl_token';
 function getToken() { return C.GITHUB_TOKEN || localStorage.getItem(TOKEN_KEY) || ''; }
 function clearToken() { localStorage.removeItem(TOKEN_KEY); }
 
+const ME_KEY = 'bl_me';
+
 const API = `https://api.github.com/repos/${C.REPO_OWNER}/${C.REPO_NAME}/contents/${C.DATA_PATH || 'data.json'}`;
 const BRANCH = C.BRANCH || 'main';
 
@@ -92,6 +94,7 @@ function init() {
   if (!isConfigured) { renderSetup(); return; }
   if (C.PASSPHRASE && localStorage.getItem('bl_pass') !== C.PASSPHRASE) { renderGate(); return; }
   if (!getToken()) { renderToken(); return; }
+  if (!localStorage.getItem(ME_KEY)) { renderIdentity(); return; }
   boot();
 }
 
@@ -99,6 +102,7 @@ function boot() {
   $('gate').classList.add('hidden');
   $('setup').classList.add('hidden');
   $('token').classList.add('hidden');
+  $('identity').classList.add('hidden');
   $('app').classList.remove('hidden');
   setupShell();
   bindEvents();
@@ -109,12 +113,14 @@ function renderSetup() {
   $('setup').classList.remove('hidden');
   $('gate').classList.add('hidden');
   $('token').classList.add('hidden');
+  $('identity').classList.add('hidden');
   $('app').classList.add('hidden');
 }
 
 function renderGate() {
   $('setup').classList.add('hidden');
   $('token').classList.add('hidden');
+  $('identity').classList.add('hidden');
   $('app').classList.add('hidden');
   $('gate').classList.remove('hidden');
   $('gateSubmit').onclick = () => {
@@ -132,6 +138,7 @@ function renderGate() {
 function renderToken() {
   $('setup').classList.add('hidden');
   $('gate').classList.add('hidden');
+  $('identity').classList.add('hidden');
   $('app').classList.add('hidden');
   $('token').classList.remove('hidden');
   $('tokenSubmit').onclick = () => {
@@ -139,12 +146,24 @@ function renderToken() {
     if (/^github_pat_/.test(v)) {
       localStorage.setItem(TOKEN_KEY, v);
       $('tokenInput').value = '';
-      boot();
+      if (!localStorage.getItem(ME_KEY)) renderIdentity(); else boot();
     } else {
       toast("That doesn't look like a GitHub access key (it should start with github_pat_).");
     }
   };
   $('tokenInput').onkeydown = (e) => { if (e.key === 'Enter') $('tokenSubmit').click(); };
+}
+
+function renderIdentity() {
+  $('setup').classList.add('hidden');
+  $('gate').classList.add('hidden');
+  $('token').classList.add('hidden');
+  $('app').classList.add('hidden');
+  $('identity').classList.remove('hidden');
+  $('me1').textContent = NAME_1;
+  $('me2').textContent = NAME_2;
+  $('me1').onclick = () => { localStorage.setItem(ME_KEY, NAME_1); boot(); };
+  $('me2').onclick = () => { localStorage.setItem(ME_KEY, NAME_2); boot(); };
 }
 
 /* ------------------------------------------------------------------ */
@@ -310,7 +329,7 @@ function openAdd() {
   editingId = null;
   $('modalTitle').textContent = 'Add a dream';
   $('itemForm').reset();
-  $('fWho').value = localStorage.getItem('bl_who') || 'Both';
+  $('fWho').value = localStorage.getItem(ME_KEY) || 'Both';
   openModal();
   $('fTitle').focus();
 }
@@ -336,7 +355,6 @@ async function submitForm(e) {
     added_by: $('fWho').value,
     note: $('fNote').value.trim() || null,
   };
-  localStorage.setItem('bl_who', $('fWho').value);
 
   let ok;
   if (editingId) {
