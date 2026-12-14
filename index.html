@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e85d8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bucket List" />
+  <title>Our Bucket List</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <!-- Passphrase gate (only shown if PASSPHRASE is set in config.js) -->
+  <div id="gate" class="screen hidden">
+    <div class="screen-card">
+      <div class="screen-emoji">🔒</div>
+      <h2>This list is just for us</h2>
+      <input id="gateInput" type="password" placeholder="Enter our password" autocomplete="current-password" />
+      <button id="gateSubmit" class="btn primary">Open the list</button>
+    </div>
+  </div>
+
+  <!-- Setup screen (shown until config.js is filled in) -->
+  <div id="setup" class="screen hidden">
+    <div class="screen-card">
+      <div class="screen-emoji">🛠️</div>
+      <h2>Almost ready</h2>
+      <p class="setup-text">Fill in the two Supabase keys in <code>config.js</code>, then reload this page.</p>
+      <p class="setup-text">Full step-by-step instructions are in <code>README.md</code>.</p>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="hero">
+      <div class="hero-emoji">✨</div>
+      <h1 id="listTitle">Our Bucket List</h1>
+      <p id="subtitle" class="subtitle"></p>
+      <div class="progress-wrap">
+        <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+        <div id="progressText" class="progress-text"></div>
+      </div>
+      <button id="surpriseBtn" class="btn ghost">🎲 Surprise me</button>
+    </header>
+
+    <div class="toolbar">
+      <select id="filterCategory" aria-label="Filter by category"></select>
+      <select id="filterWho" aria-label="Filter by who added it"></select>
+      <select id="filterStatus" aria-label="Filter by status"></select>
+      <select id="sortSelect" aria-label="Sort"></select>
+    </div>
+
+    <main id="list" class="list"></main>
+    <div id="empty" class="empty hidden"></div>
+
+    <button id="fab" class="fab" aria-label="Add item">+</button>
+  </div>
+
+  <!-- Add / edit modal -->
+  <div id="modal" class="overlay hidden">
+    <div class="modal-card">
+      <h2 id="modalTitle">Add a dream</h2>
+      <form id="itemForm">
+        <label>What do you want to do?
+          <input id="fTitle" type="text" maxlength="200" required placeholder="e.g. Watch the sunrise together" />
+        </label>
+        <div class="row">
+          <label>Category
+            <select id="fCategory"></select>
+          </label>
+          <label>Added by
+            <select id="fWho"></select>
+          </label>
+        </div>
+        <label>Note (optional)
+          <textarea id="fNote" rows="2" maxlength="500" placeholder="Why this one, where, when…"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="cancelBtn" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Surprise picker -->
+  <div id="pick" class="overlay hidden">
+    <div class="pick-card">
+      <div class="pick-emoji">🎲</div>
+      <h2>Next adventure</h2>
+      <p id="pickTitle" class="pick-title"></p>
+      <p id="pickNote" class="pick-note"></p>
+      <button id="pickClose" class="btn primary">Love it — close</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
