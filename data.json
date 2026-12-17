@@ -1,6 +1,16 @@
 {
   "items": [
     {
+      "id": "39aa7dc9-3c59-4238-ab49-02572a24917b",
+      "status": "open",
+      "created_at": "2026-12-17T21:19:56.309Z",
+      "completed_at": null,
+      "title": "湖区走起",
+      "category": "Travel",
+      "added_by": "小🦌（顶人版）",
+      "note": "https://zh.airbnb.com/rooms/16928482?unique_share_id=9da1ef2d-25d7-4e68-b1a9-6d829b52bd87&viralityEntryPoint=1&s=76"
+    },
+    {
       "id": "6f9ccaea-30df-4631-b9af-75c5f05043cb",
       "status": "open",
       "created_at": "2026-12-15T19:26:29.466Z",
